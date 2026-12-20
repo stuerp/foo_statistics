@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.04.19) P. Stuer **/
+/** $VER: Resources.h (2026.12.20) P. Stuer **/
 
 #pragma once
 
@@ -8,13 +8,13 @@
 
 #define NUM_FILE_MAJOR          0
 #define NUM_FILE_MINOR          1
-#define NUM_FILE_PATCH          3
-#define NUM_FILE_PRERELEASE     3
+#define NUM_FILE_PATCH          4
+#define NUM_FILE_PRERELEASE     0
 
 #define NUM_PRODUCT_MAJOR       0
 #define NUM_PRODUCT_MINOR       1
-#define NUM_PRODUCT_PATCH       3
-#define NUM_PRODUCT_PRERELEASE  3
+#define NUM_PRODUCT_PATCH       4
+#define NUM_PRODUCT_PRERELEASE  0
 
 /** Component specific **/
 

@@ -1,9 +1,9 @@
 
-/** $VER: StatisticsManager.h (2026.03.15) **/
+/** $VER: StatisticsManager.h (2026.12.20) **/
 
 #include "pch.h"
 
-#include <SDK/file_info_impl.h>
+#include <SDK\file_info_impl.h>
 
 #include "Statistics.h"
 
@@ -31,6 +31,7 @@ public:
     
     static void Reset(metadb_handle_list_cref hTracks) noexcept;
     static void WriteToTags(metadb_handle_list_cref hTracks) noexcept;
+    static bool WriteToTags(const metadb_handle_ptr & hTrack, metadb_index_hash Hash) noexcept;
     static void ReadFromTags(metadb_handle_list_cref hTracks) noexcept;
     static void ImportFromLegacyTags(metadb_handle_list_cref hTracks) noexcept;
     static void MarkAsPlayed(metadb_handle_list_cref hTracks) noexcept;

@@ -1,5 +1,5 @@
 
-/** $VER: MetaDbDisplayFieldProvider.cpp (2024.07.17) **/
+/** $VER: MetaDbDisplayFieldProvider.cpp (2026.12.20) **/
 
 #include "pch.h"
 
@@ -41,14 +41,15 @@ namespace
     class metadb_display_field_provider_t : public metadb_display_field_provider_v2
     {
     public:
-        metadb_display_field_provider_t() { };
+        metadb_display_field_provider_t() = default;
 
         metadb_display_field_provider_t(const metadb_display_field_provider_t &) = delete;
         metadb_display_field_provider_t(metadb_display_field_provider_t &&) = delete;
+
         metadb_display_field_provider_t & operator=(const metadb_display_field_provider_t &) = delete;
         metadb_display_field_provider_t & operator=(metadb_display_field_provider_t &&) = delete;
 
-        virtual ~metadb_display_field_provider_t() noexcept { };
+        virtual ~metadb_display_field_provider_t() = default;
 
         /// <summary>
         /// Returns the number of fields provided by this implementation.
@@ -112,9 +113,14 @@ namespace
                     return GetNumber(Statistics.Rating, text);
 
                 case 10:
+                {
+                    if (Statistics.Timestamps.empty())
+                        return false;
+
                     text->write(titleformat_inputtypes::meta, Statistics.GetTimestamps());
 
                     return true;
+                }
             }
 
             return false;

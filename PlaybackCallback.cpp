@@ -1,11 +1,10 @@
 
-/** $VER: PlaybackCallback.cpp (2024.07.22) **/
+/** $VER: PlaybackCallback.cpp (2026.12.20) **/
 
 #include "pch.h"
 
 #include <SDK\playback_control.h>
 #include <SDK\play_callback.h>
-//#include <SDK/titleformat.h>
 
 #include "Configuration.h"
 #include "StatisticsManager.h"
@@ -22,14 +21,15 @@ namespace
     class playback_callback_t : public play_callback_static
     {
     public:
-        playback_callback_t() noexcept { };
+        playback_callback_t() = default;
 
         playback_callback_t(const playback_callback_t &) = delete;
         playback_callback_t(playback_callback_t &&) = delete;
+
         playback_callback_t & operator=(const playback_callback_t &) = delete;
         playback_callback_t & operator=(playback_callback_t &&) = delete;
 
-        virtual ~playback_callback_t() { };
+        virtual ~playback_callback_t() = default;
 
         /// <summary>
         /// Controls which methods your callback wants called.

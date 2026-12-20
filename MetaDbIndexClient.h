@@ -1,5 +1,5 @@
 
-/** $VER: MetaDbIndexClient.h (2026.03.14) **/
+/** $VER: MetaDbIndexClient.h (2026.12.20) **/
 
 #include "pch.h"
 
@@ -15,10 +15,11 @@ public:
 
     metadb_index_client_t(const metadb_index_client_t &) = delete;
     metadb_index_client_t(metadb_index_client_t &&) = delete;
+
     metadb_index_client_t & operator=(const metadb_index_client_t &) = delete;
     metadb_index_client_t & operator=(metadb_index_client_t &&) = delete;
 
-    virtual ~metadb_index_client_t() noexcept { };
+    virtual ~metadb_index_client_t() = default;
 
     #pragma region metadb_index_client
 

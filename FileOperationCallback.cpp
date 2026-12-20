@@ -3,12 +3,10 @@
 
 #include "pch.h"
 
-#include <SDK\titleformat.h>
 #include <SDK\file_operation_callback.h>
 
 #include "MetaDbIndexClient.h"
 #include "StatisticsManager.h"
-
 
 #pragma hdrstop
 
@@ -20,14 +18,15 @@ namespace
     class FileOperationCallback : public file_operation_callback
     {
     public:
-        FileOperationCallback() { };
+        FileOperationCallback() = default;
 
         FileOperationCallback(const FileOperationCallback &) = delete;
         FileOperationCallback(FileOperationCallback &&) = delete;
+
         FileOperationCallback & operator=(const FileOperationCallback &) = delete;
         FileOperationCallback & operator=(FileOperationCallback &&) = delete;
 
-        virtual ~FileOperationCallback() noexcept { };
+        virtual ~FileOperationCallback() = default;
 
         #pragma region file_operation_callback
 

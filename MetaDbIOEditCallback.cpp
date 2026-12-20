@@ -1,5 +1,5 @@
 
-/** $VER: MetaDbIOEditCallback.cpp (2024.07.29) **/
+/** $VER: MetaDbIOEditCallback.cpp (2026.12.20) **/
 
 #include "pch.h"
 
@@ -19,14 +19,15 @@ namespace
     class metadb_io_edit_callback_t : public metadb_io_edit_callback
     {
     public:
-        metadb_io_edit_callback_t() noexcept { };
+        metadb_io_edit_callback_t() = default;
 
         metadb_io_edit_callback_t(const metadb_io_edit_callback_t &) = delete;
         metadb_io_edit_callback_t(metadb_io_edit_callback_t &&) = delete;
+
         metadb_io_edit_callback_t & operator=(const metadb_io_edit_callback_t &) = delete;
         metadb_io_edit_callback_t & operator=(metadb_io_edit_callback_t &&) = delete;
 
-        virtual ~metadb_io_edit_callback_t() noexcept { };
+        virtual ~metadb_io_edit_callback_t() = default;
 
         /// <summary>
         ///  Called after the user has edited tags on a set of files.

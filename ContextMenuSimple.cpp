@@ -1,5 +1,5 @@
 
-/** $VER: ContextMenu.cpp (2025.11.09) **/
+/** $VER: ContextMenu.cpp (2026.12.20) **/
 
 #include "pch.h"
 
@@ -28,7 +28,12 @@ namespace
     {
         { "Mark as played", "Marks the selected tracks as played.", {0x8fe6aad8,0x558e,0x455b,{0x85,0x07,0xac,0xd7,0x71,0xf1,0x47,0xe4}}, statistics_manager_t::MarkAsPlayed },
 
-        { "Write to tags", "Writes the metadata of the selected tracks to file tags.", {0xfcad381f,0x457a,0x44e1,{0xa1,0xe3,0x43,0x04,0x40,0x21,0x9d,0x07}}, statistics_manager_t::WriteToTags },
+        { "Write to tags", "Writes the metadata of the selected tracks to file tags.", {0xfcad381f,0x457a,0x44e1,{0xa1,0xe3,0x43,0x04,0x40,0x21,0x9d,0x07}},
+            [](metadb_handle_list_cref hTracks)
+            {
+                statistics_manager_t::WriteToTags(hTracks);
+            }
+        },
         { "Read from tags", "Reads the metadata of the selected tracks from file tags.", {0xafcbe911,0x9e04,0x4ea6,{0xa7,0x96,0xb3,0xe7,0x30,0x5f,0x4b,0xa1}}, statistics_manager_t::ReadFromTags },
         { "Import", "Imports the foo_playcount tags as metadata.", {0x2e0319a1,0xc5b1,0x444b,{0x8a,0x20,0xef,0xbc,0x45,0x54,0x70,0x3c}}, statistics_manager_t::ImportFromLegacyTags },
 
@@ -42,14 +47,15 @@ namespace
     class ContextMenu : public contextmenu_item_simple
     {
     public:
-        ContextMenu() noexcept { };
+        ContextMenu() = default;
 
         ContextMenu(const ContextMenu &) = delete;
         ContextMenu(ContextMenu &&) = delete;
+
         ContextMenu & operator=(const ContextMenu &) = delete;
         ContextMenu & operator=(ContextMenu &&) = delete;
 
-        virtual ~ContextMenu() { };
+        virtual ~ContextMenu() = default;
 
         GUID get_parent() final
         {
@@ -126,14 +132,15 @@ namespace
     class ContextMenuRating : public contextmenu_item_simple
     {
     public:
-        ContextMenuRating() noexcept { };
+        ContextMenuRating() = default;
 
         ContextMenuRating(const ContextMenuRating &) = delete;
         ContextMenuRating(ContextMenuRating &&) = delete;
+
         ContextMenuRating & operator=(const ContextMenuRating &) = delete;
         ContextMenuRating & operator=(ContextMenuRating &&) = delete;
 
-        virtual ~ContextMenuRating() { };
+        virtual ~ContextMenuRating() = default;
 
         GUID get_parent() final
         {

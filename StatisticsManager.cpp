@@ -1,7 +1,11 @@
 
-/** $VER: StatisticsManager.cpp (2026.05.13) **/
+/** $VER: StatisticsManager.cpp (2026.12.20) **/
 
 #include "pch.h"
+
+#include <charconv>
+#include <cstring>
+#include <system_error>
 
 #include "StatisticsManager.h"
 
@@ -156,100 +160,119 @@ void statistics_manager_t::WriteToTags(metadb_handle_list_cref hTracks) noexcept
         metadb_index_hash Hash = 0;
 
         if (!Client->hashHandle(hTrack, Hash))
-            continue; // The track is not in the meta database.
+            continue;
 
-        const auto FilePath = hTrack->get_path();
+        WriteToTags(hTrack, Hash);
+    }
+}
 
-        console::print(STR_COMPONENT_BASENAME, " is writing tags to \"", FilePath, "\".");
+bool statistics_manager_t::WriteToTags(const metadb_handle_ptr & hTrack, metadb_index_hash Hash) noexcept
+{
+    const auto FilePath = hTrack->get_path();
 
-        try
+    console::print(STR_COMPONENT_BASENAME " is writing tags to \"", FilePath, "\".");
+
+    try
+    {
+        auto Lock = file_lock_manager::get()->acquire_write(FilePath, fb2k::noAbort);
+
+        input_info_writer::ptr Writer;
+
+        constexpr double Timeout = 1.0;
+
+        input_entry::g_open_for_info_write_timeout(Writer, nullptr, FilePath, fb2k::noAbort, Timeout);
+
+        const auto SubSongIndex = hTrack->get_subsong_index();
+
+        file_info_impl FileInfo;
+
+        Writer->get_info(SubSongIndex, FileInfo, fb2k::noAbort);
+
+        // Retrieve statistics using the supplied hash. Never recalculate the hash from cached metadata.
+        bool Changed = false;
+
+        const auto Statistics = GetStatistics(Hash);
+
+        const auto Timestamps = Statistics.GetTimestamps();
+
+        if (!Timestamps.isEmpty())
         {
-            // Required to write to files being currently played. See file_lock_manager documentation for details.
-            auto Lock = file_lock_manager::get()->acquire_write(FilePath, fb2k::noAbort);
+            const char * ExistingTimestamps = FileInfo.meta_get(TagTimestamps, 0);
 
+            if (ExistingTimestamps == nullptr || std::strcmp(ExistingTimestamps, Timestamps.c_str()) != 0)
             {
-                input_info_writer::ptr Writer;
+                FileInfo.meta_set(TagTimestamps, Timestamps);
 
-                const double Timeout = 1.0; // Wait and keep retrying for up to 1 second in case of a sharing violation error.
+                Changed = true;
 
-                input_entry::g_open_for_info_write_timeout(Writer, nullptr, FilePath, fb2k::noAbort, Timeout);
-
+                if (_Configuration._WriteLegacyTags)
                 {
-                    const auto SubSongIndex = hTrack->get_subsong_index();
-
-                    file_info_impl FileInfo;
-
-                    Writer->get_info(SubSongIndex, FileInfo, fb2k::noAbort);
-
+                    if (!FileInfo.meta_exists_ex(TagAddedTimestampLegacy, std::strlen(TagAddedTimestampLegacy)))
                     {
-                        const auto Statistics = statistics_manager_t::GetStatistics(Hash);
-
-                        {
-                            pfc::string Timestamps = Statistics.GetTimestamps();
-
-                            if (!Timestamps.isEmpty())
-                            {
-                                FileInfo.meta_set(TagTimestamps, Timestamps);
-
-                                // Add legacy tags for compatibility. Don't touch existing tags.
-                                if (_Configuration._WriteLegacyTags)
-                                {
-                                    if (!FileInfo.meta_exists_ex(TagAddedTimestampLegacy, std::strlen(TagAddedTimestampLegacy)))
-                                    {
-                                        FileInfo.meta_set(TagAddedTimestampLegacy, pfc::format_uint(Statistics.Timestamps[0]));
-
-                                        console::print(STR_COMPONENT_BASENAME, " added legacy tag " TagAddedTimestampLegacy ".");
-                                    }
-
-                                    if (!FileInfo.meta_exists_ex(TagFirstPlayedTimestampLegacy, std::strlen(TagFirstPlayedTimestampLegacy)) && (Statistics.Timestamps.size() > 1))
-                                    {
-                                        FileInfo.meta_set(TagFirstPlayedTimestampLegacy, pfc::format_uint(Statistics.Timestamps[1]));
-                                        FileInfo.meta_set(TagPlayCountLegacy, pfc::format_uint(Statistics.Timestamps.size() - 1));
-
-                                        console::print(STR_COMPONENT_BASENAME, " added legacy tag " TagFirstPlayedTimestampLegacy ".");
-                                    }
-
-                                    if (!FileInfo.meta_exists_ex(TagLastPlayedTimestampLegacy, std::strlen(TagLastPlayedTimestampLegacy)) && (Statistics.Timestamps.size() > 1))
-                                    {
-                                        FileInfo.meta_set(TagLastPlayedTimestampLegacy, pfc::format_uint(Statistics.Timestamps.back()));
-
-                                        console::print(STR_COMPONENT_BASENAME, " added legacy tag " TagLastPlayedTimestampLegacy ".");
-                                    }
-                                }
-                            }
-                            else
-                                console::print(STR_COMPONENT_BASENAME, " failed to find timestamps for \"", FilePath, "\".");
-                        }
-
-                        {
-                            if (Statistics.Rating != 0)
-                            {
-                                FileInfo.meta_set(TagRating, pfc::format_uint(Statistics.Rating));
-
-                                if (_Configuration._WriteLegacyTags)
-                                    FileInfo.meta_set("RATING", pfc::format_uint(Statistics.Rating));
-                            }
-                            else
-                                FileInfo.meta_remove_field(TagRating);
-                        }
-
-                        if (_Configuration._RemoveTags)
-                        {
-                            for (const auto & Tag : _Configuration._TagsToRemoveList)
-                                FileInfo.meta_remove_field(Tag);
-                        }
+                        FileInfo.meta_set(TagAddedTimestampLegacy, pfc::format_uint(Statistics.Timestamps[0]));
                     }
 
-                    Writer->set_info(SubSongIndex, FileInfo, fb2k::noAbort);
+                    if (Statistics.Timestamps.size() > 1)
+                    {
+                        if (!FileInfo.meta_exists_ex(TagFirstPlayedTimestampLegacy, std::strlen(TagFirstPlayedTimestampLegacy)))
+                        {
+                            FileInfo.meta_set(TagFirstPlayedTimestampLegacy, pfc::format_uint(Statistics.Timestamps[1]));
+                            FileInfo.meta_set(TagPlayCountLegacy, pfc::format_uint(Statistics.Timestamps.size() - 1));
+                        }
 
-                    Writer->commit(fb2k::noAbort);
+                        if (!FileInfo.meta_exists_ex(TagLastPlayedTimestampLegacy, std::strlen(TagLastPlayedTimestampLegacy)))
+                        {
+                            FileInfo.meta_set(TagLastPlayedTimestampLegacy, pfc::format_uint(Statistics.Timestamps.back()));
+                        }
+                    }
                 }
             }
         }
-        catch (const std::exception & e)
+        else
         {
-            console::print(STR_COMPONENT_BASENAME " failed to write tags to \"", FilePath, "\": ", e.what());
+            FileInfo.meta_remove_field(TagTimestamps);
         }
+
+        if (Statistics.Rating != 0)
+        {
+            FileInfo.meta_set(TagRating, pfc::format_uint(Statistics.Rating));
+
+            Changed = true;
+
+            if (_Configuration._WriteLegacyTags)
+            {
+                FileInfo.meta_set("RATING", pfc::format_uint(Statistics.Rating));
+            }
+        }
+        else
+        {
+            FileInfo.meta_remove_field(TagRating);
+        }
+
+        if (_Configuration._RemoveTags)
+        {
+            for (const auto & Tag : _Configuration._TagsToRemoveList)
+            {
+                FileInfo.meta_remove_field(Tag);
+            }
+
+            Changed = true;
+        }
+
+        if (Changed)
+        {
+            Writer->set_info(SubSongIndex, FileInfo, fb2k::noAbort);
+
+            Writer->commit(fb2k::noAbort);
+        }
+
+        return true;
+    }
+    catch (const std::exception & e)
+    {
+        console::print(STR_COMPONENT_BASENAME " failed to write tags to \"", FilePath, "\": ", e.what());
+
+        return false;
     }
 }
 
@@ -258,90 +281,93 @@ void statistics_manager_t::WriteToTags(metadb_handle_list_cref hTracks) noexcept
 /// </summary>
 void statistics_manager_t::ReadFromTags(metadb_handle_list_cref hTracks) noexcept
 {
+    auto Manager = GetMetaDbIndexManager();
     auto Client = metadb_index_client_t::Instance();
 
     for (const auto & hTrack : hTracks)
     {
-        metadb_index_hash Hash = 0;
+        const auto FilePath     = hTrack->get_path();
+        const auto SubSongIndex = hTrack->get_subsong_index();
 
-        if (!Client->hashHandle(hTrack, Hash))
-            continue; // The track is not in the metadata db.
-
-        auto Statistics = statistics_manager_t::GetStatistics(Hash);
-
-        const auto FilePath = hTrack->get_path();
-
-        console::print(STR_COMPONENT_BASENAME, " is reading tags from \"", FilePath, "\".");
+        console::print(STR_COMPONENT_BASENAME " is reading tags from \"", FilePath, "\".");
 
         try
         {
-            // Required to read from files being currently played. See file_lock_manager documentation for details.
-            auto Lock = file_lock_manager::get()->acquire_read(FilePath, fb2k::noAbort);
+            file_info_impl FileInfo;
 
+            // Read actual file metadata rather than cached metadata.
             {
+                auto Lock = file_lock_manager::get()->acquire_read(FilePath, fb2k::noAbort);
+
                 input_info_reader::ptr Reader;
 
                 input_entry::g_open_for_info_read(Reader, nullptr, FilePath, fb2k::noAbort);
 
+                Reader->get_info(SubSongIndex, FileInfo, fb2k::noAbort);
+            }
+
+            // Calculate hash using freshly read metadata.
+            const auto Hash = Client->transform(FileInfo, hTrack->get_location());
+
+            auto Statistics = GetStatistics(Hash);
+
+            // Import timestamps.
+            const char * Timestamps = FileInfo.meta_get(TagTimestamps, 0);
+
+            if (Timestamps != nullptr)
+            {
+                Statistics.Timestamps.clear();
+                Statistics.SetTimestamps(Timestamps);
+            }
+
+            // Import rating.
+            const char * Rating = FileInfo.meta_get(TagRating, 0);
+
+            if (Rating != nullptr)
+            {
+                uint32_t Value = 0;
+
+                const auto End = Rating + std::strlen(Rating);
+
+                const auto Result = std::from_chars(Rating, End, Value);
+
+                if (Result.ec == std::errc() && Result.ptr == End)
                 {
-                    const auto SubSongIndex = hTrack->get_subsong_index();
+                    Statistics.Rating = Value;
+                }
+                else
+                {
+                    console::print(STR_COMPONENT_BASENAME " invalid rating in \"", FilePath, "\".");
 
-                    file_info_impl FileInfo;
-
-                    Reader->get_info(SubSongIndex, FileInfo, fb2k::noAbort);
-
-                    // Import the timestamps.
-                    {
-                        const char * Timestamps = FileInfo.meta_get(TagTimestamps, 0);
-
-                        if (Timestamps != nullptr)
-                        {
-                            Statistics.Timestamps.clear();
-
-                            Statistics.SetTimestamps(Timestamps);
-                        }
-                    }
-
-                    // Import the rating.
-                    {
-                        const char * Value = FileInfo.meta_get(TagRating, 0);
-
-                        if (Value != nullptr)
-                        {
-                            uint32_t Rating = (uint32_t) std::atoi(Value);
-
-                            Statistics.Rating = (errno != ERANGE) ? Rating : 0;
-                        }
-                        else
-                            Statistics.Rating = 0;
-                    }
+                    continue;
                 }
             }
+            else
+            {
+                Statistics.Rating = 0;
+            }
+
+            // Update metadata index.
+            {
+                auto Transaction = Manager->begin_transaction();
+
+                PutStatistics(Hash, Statistics, Transaction);
+
+                Transaction->commit();
+            }
+
+            // Notify consumers after a successful commit.
+            Manager->dispatch_refresh(MetaDbGUID, Hash);
+
+            console::print(STR_COMPONENT_BASENAME " updated metadata for \"", FilePath, "\".");
         }
         catch (const std::exception & e)
         {
             console::print(STR_COMPONENT_BASENAME " failed to read tags from \"", FilePath, "\": ", e.what());
 
-            return;
+            // Continue processing other tracks.
+            continue;
         }
-
-        try
-        {
-            auto Transaction = GetMetaDbIndexManager()->begin_transaction();
-
-            PutStatistics(Hash, Statistics, Transaction);
-
-            Transaction->commit();
-
-            console::print(STR_COMPONENT_BASENAME, " updated metadata for \"", FilePath, "\".");
-        }
-        catch (const std::exception & e)
-        {
-            console::print(STR_COMPONENT_BASENAME " failed to update metadata for \"", FilePath, "\": ", e.what());
-        }
-
-        // Signals all components that the metadata for the specified track has been altered.
-        GetMetaDbIndexManager()->dispatch_refresh(MetaDbGUID, Hash);
     }
 }
 
@@ -435,10 +461,10 @@ void statistics_manager_t::ImportFromLegacyTags(metadb_handle_list_cref hTracks)
                 PutStatistics(Hash, Statistics, Transaction);
 
                 Transaction->commit();
-
-                // Signals all components that the metadata for the specified track has been altered.
-                GetMetaDbIndexManager()->dispatch_refresh(MetaDbGUID, Hash);
             }
+
+            // Signals all components that the metadata for the specified track has been altered.
+            GetMetaDbIndexManager()->dispatch_refresh(MetaDbGUID, Hash);
 
             console::print(STR_COMPONENT_BASENAME, " has imported tags from \"", FilePath, "\".");
         }
@@ -490,40 +516,78 @@ void statistics_manager_t::SetRating(metadb_handle_list_cref hTracks, uint32_t r
 /// <summary>
 /// Processes the specified tracks.
 /// </summary>
-void statistics_manager_t::Process(metadb_handle_list_cref hTracks, std::function<void (statistics_t & s)> callback)
+void statistics_manager_t::Process(metadb_handle_list_cref hTracks, std::function<void(statistics_t & s)> callback)
 {
+    auto Manager = GetMetaDbIndexManager();
     auto Client = metadb_index_client_t::Instance();
 
     hash_list_t TracksToRefresh;
     hash_set_t Hashes;
 
-    auto Transaction = GetMetaDbIndexManager()->begin_transaction();
-
-    for (const auto & hTrack : hTracks)
+    struct pending_write_t
     {
-        metadb_index_hash Hash = 0;
+        metadb_handle_ptr Track;
+        metadb_index_hash Hash;
+    };
 
-        if (!Client->hashHandle(hTrack, Hash))
-            continue;
+    std::vector<pending_write_t> TracksToWrite;
 
-        if (!Hashes.emplace(Hash).second) // Only process unique tracks.
-            continue;
+    // Update the statistics database.
+    {
+        auto Transaction = Manager->begin_transaction();
 
-        statistics_t Statistics = GetStatistics(Hash);
+        for (const auto & hTrack : hTracks)
+        {
+            metadb_index_hash Hash = 0;
 
-        callback(Statistics);
+            if (!Client->hashHandle(hTrack, Hash))
+                continue;
 
-        PutStatistics(Hash, Statistics, Transaction);
+            if (!Hashes.emplace(Hash).second) // Only process unique tracks.
+                continue;
 
-        TracksToRefresh.add_item(Hash);
+            auto Statistics = GetStatistics(Hash);
+
+            callback(Statistics);
+
+            PutStatistics(Hash, Statistics, Transaction);
+
+            TracksToRefresh.add_item(Hash);
+
+            TracksToWrite.push_back({ hTrack, Hash });
+        }
+
+        Transaction->commit();
     }
 
-    Transaction->commit();
+    // Write statistics to the physical files.
+    metadb_handle_list TracksToReload;
 
     if (_Configuration._WriteToTags)
-        WriteToTags(hTracks);
+    {
+        for (const auto & Item : TracksToWrite)
+        {
+            if (WriteToTags(Item.Track, Item.Hash))
+            {
+                TracksToReload += Item.Track;
+            }
+        }
+    }
 
+    // Refresh custom statistics fields immediately.
     Refresh(TracksToRefresh);
+
+    // Refresh foobar2000's cached file metadata.
+    if (TracksToReload.get_count() > 0)
+    {
+        fb2k::inMainThread([TracksToReload]()
+        {
+            if (!core_api::are_services_available())
+                return;
+
+            metadb_io_v2::get()->load_info_async(TracksToReload, metadb_io::load_info_force, nullptr, metadb_io_v2::op_flag_delay_ui, completion_notify_ptr());
+        });
+    }
 }
 
 /// <summary>

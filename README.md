@@ -116,8 +116,9 @@ To create the component first build the x86 configuration and next the x64 confi
 
 ## Change Log
 
-### v0.1.3.4, 2026-xx-xx
+### v0.1.4.0, 2026-12-20
 
+* Improved: Various performance and stability optimizations.
 * Fixed: Legacy LAST_PLAYED_TIMESTAMP tag was not added when the track played for the first time.
 
 ### v0.1.3.3, 2026-04-18

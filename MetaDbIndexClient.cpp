@@ -1,5 +1,5 @@
 
-/** $VER: MetaDbClient.cpp (2024.08.23) **/
+/** $VER: MetaDbClient.cpp (2026.12.20) **/
 
 #include "pch.h"
 
@@ -31,6 +31,9 @@ metadb_index_client_t::metadb_index_client_t() : _Hasher(hasher_md5::get())
 /// </summary>
 metadb_index_hash metadb_index_client_t::transform(const file_info & fileInfo, const playable_location & location)
 {
+    if (!_PinToScript.is_valid())
+        throw std::runtime_error("Invalid PinTo title-formatting script.");
+
     pfc::string s;
 
     _PinToScript->run_simple(location, &fileInfo, s);
@@ -59,24 +62,20 @@ void metadb_index_client_t::Initialize() noexcept
 {
     console::print(STR_COMPONENT_BASENAME " is initializing the meta database index client...");
 
-    auto Manager = statistics_manager_t::GetMetaDbIndexManager();
-
-//  Manager->erase_orphaned_data(GUIDs::MetaDbGUID); // Deletes no longer needed index user data files.
-
     try
     {
+        auto Manager = statistics_manager_t::GetMetaDbIndexManager();
+
         Manager->add(Instance(), MetaDbGUID, _Configuration.GetRetentionPeriod());
+
+        Manager->dispatch_global_refresh(); // Dispatches a global refresh, asks all components to refresh all tracks. To be calling after adding/removing indexes.
     }
     catch (const std::exception & e)
     {
-        Manager->remove(MetaDbGUID);
-
         console::print(STR_COMPONENT_BASENAME " failed to initialize the meta database index client: ", e.what());
 
         return;
     }
-
-    Manager->dispatch_global_refresh(); // Dispatches a global refresh, asks all components to refresh all tracks. To be calling after adding/removing indexes.
 }
 
 #pragma endregion

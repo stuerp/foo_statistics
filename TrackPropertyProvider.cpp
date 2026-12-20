@@ -1,5 +1,5 @@
 
-/** $VER: TrackPropertyProvider.cpp (2026.05.13) **/
+/** $VER: TrackPropertyProvider.cpp (2026.12.20) **/
 
 #include "pch.h"
 
@@ -19,14 +19,15 @@ namespace
     class track_property_provider_t : public track_property_provider_v5
     {
     public:
-        track_property_provider_t() { };
+        track_property_provider_t() = default;
 
         track_property_provider_t(const track_property_provider_t &) = delete;
         track_property_provider_t(track_property_provider_t &&) = delete;
+
         track_property_provider_t & operator=(const track_property_provider_t &) = delete;
         track_property_provider_t & operator=(track_property_provider_t &&) = delete;
 
-        virtual ~track_property_provider_t() noexcept { };
+        virtual ~track_property_provider_t() = default;
 
         /// <summary>
         /// Returns whether the specified tech info field is processed by our service and should not be displayed among unknown fields.
